@@ -1,479 +1,315 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime
+import json
+import os
 from database import CarServiceDB
+from admin import AdminPanel
+from masters import MasterPanel
+from tkcalendar import DateEntry
 
 
-class ThemedCarServiceApp:
+class AuthWindow:
     def __init__(self, root):
         self.root = root
-        self.root.title("🚗 Автомастерская 'ВИТЯЗЬ' 🛠️")
-        self.root.geometry("800x600")
-        self.root.configure(bg='#2C3E50')
+        self.root.title("🚗 Автомастерская 'ВИТЯЗЬ' - Вход")
+        self.root.geometry("500x600")
+        self.root.configure(bg='#1a1a2e')
+
+        # Центрирование окна
+        self.center_window()
 
         # Инициализация базы данных
         self.db = CarServiceDB()
 
-        # Цветовая схема в стиле автомастерской
+        # Переменные
         self.colors = {
-            'primary': '#E74C3C',  # Красный - цвет стоп-сигналов
-            'secondary': '#3498DB',  # Синий - цвет рабочих комбинезонов
-            'accent': '#F39C12',  # Оранжевый - цвет предупреждений
-            'dark_bg': '#2C3E50',  # Темно-синий фон
-            'light_bg': '#ECF0F1',  # Светло-серый фон
-            'success': '#27AE60',  # Зеленый - успех
-            'text_light': '#FFFFFF',  # Белый текст
-            'text_dark': '#2C3E50'  # Темный текст
+            'primary': '#0f4c75',
+            'secondary': '#3282b8',
+            'accent': '#bbe1fa',
+            'dark_bg': '#1a1a2e',
+            'card_bg': '#16213e',
+            'text_light': '#FFFFFF',
+            'text_muted': '#BBBBBB'
         }
 
-        # Переменные для статуса
-        self.status_var = tk.StringVar(value="Готов к работе")
-
-        # Настройка стилей
-        self.setup_styles()
         self.setup_ui()
 
-    def setup_styles(self):
-        style = ttk.Style()
-
-        # Современная тема
-        style.theme_use('clam')
-
-        # Настраиваем стили для разных элементов
-        style.configure('TNotebook', background=self.colors['dark_bg'])
-        style.configure('TNotebook.Tab',
-                        background=self.colors['dark_bg'],
-                        foreground=self.colors['text_light'],
-                        padding=[20, 5])
-        style.map('TNotebook.Tab',
-                  background=[('selected', self.colors['primary'])],
-                  foreground=[('selected', self.colors['text_light'])])
-
-        # Стиль для кнопок
-        style.configure('Accent.TButton',
-                        background=self.colors['primary'],
-                        foreground=self.colors['text_light'],
-                        focuscolor='none',
-                        font=('Arial', 10, 'bold'))
-        style.map('Accent.TButton',
-                  background=[('active', self.colors['accent']),
-                              ('pressed', self.colors['accent'])])
-
-        # Стиль для большой кнопки
-        style.configure('Big.TButton',
-                        background=self.colors['primary'],
-                        foreground=self.colors['text_light'],
-                        focuscolor='none',
-                        font=('Arial', 14, 'bold'),
-                        padding=(30, 20))
-        style.map('Big.TButton',
-                  background=[('active', self.colors['accent']),
-                              ('pressed', self.colors['accent'])])
-
-        # Стиль для фреймов
-        style.configure('Card.TFrame', background=self.colors['light_bg'])
-        style.configure('Dark.TFrame', background=self.colors['dark_bg'])
-
-        # Стиль для меток
-        style.configure('Title.TLabel',
-                        background=self.colors['dark_bg'],
-                        foreground=self.colors['text_light'],
-                        font=('Arial', 16, 'bold'))
-
-        style.configure('Heading.TLabel',
-                        background=self.colors['light_bg'],
-                        foreground=self.colors['primary'],
-                        font=('Arial', 12, 'bold'))
-
-        style.configure('Normal.TLabel',
-                        background=self.colors['light_bg'],
-                        foreground=self.colors['text_dark'],
-                        font=('Arial', 10))
+    def center_window(self):
+        """Центрирование окна на экране"""
+        self.root.update_idletasks()
+        width = self.root.winfo_width()
+        height = self.root.winfo_height()
+        x = (self.root.winfo_screenwidth() // 2) - (width // 2)
+        y = (self.root.winfo_screenheight() // 2) - (height // 2)
+        self.root.geometry(f'{width}x{height}+{x}+{y}')
 
     def setup_ui(self):
-        # Заголовок приложения
-        header_frame = ttk.Frame(self.root, style='Dark.TFrame')
-        header_frame.pack(fill='x', padx=10, pady=10)
-
-        title_label = ttk.Label(header_frame,
-                                text="🚗 АВТОМАСТЕРСКАЯ 'ВИТЯЗЬ' 🛠️",
-                                style='Title.TLabel')
-        title_label.pack(pady=10)
-
-        subtitle_label = ttk.Label(header_frame,
-                                   text="Профессиональный ремонт и обслуживание автомобилей",
-                                   style='Normal.TLabel',
-                                   background=self.colors['dark_bg'],
-                                   foreground=self.colors['text_light'])
-        subtitle_label.pack(pady=(0, 10))
-
-        # Создаем вкладки
-        self.notebook = ttk.Notebook(self.root)
-        self.notebook.pack(fill='both', expand=True, padx=10, pady=10)
-
-        # Вкладка записи на обслуживание
-        self.booking_frame = ttk.Frame(self.notebook, style='Card.TFrame')
-        self.notebook.add(self.booking_frame, text="📝 Запись на обслуживание")
-        self.setup_booking_tab()
-
-        # Вкладка просмотра записей
-        self.records_frame = ttk.Frame(self.notebook, style='Card.TFrame')
-        self.notebook.add(self.records_frame, text="📋 Мои записи")
-        self.setup_records_tab()
-
-        # Статус бар
-        status_bar = ttk.Label(self.root, textvariable=self.status_var,
-                               relief='sunken', style='Normal.TLabel',
-                               background=self.colors['dark_bg'],
-                               foreground=self.colors['text_light'])
-        status_bar.pack(fill='x', side='bottom', ipady=5)
-
-    def setup_booking_tab(self):
+        """Настройка интерфейса авторизации"""
         # Основной контейнер
-        main_container = ttk.Frame(self.booking_frame, style='Card.TFrame')
-        main_container.pack(fill='both', expand=True, padx=20, pady=20)
-
-        # Заголовок формы
-        form_header = ttk.Label(main_container,
-                                text="Заполните форму для записи",
-                                style='Heading.TLabel')
-        form_header.pack(pady=(0, 20))
-
-        # Фрейм для формы с карточным дизайном
-        form_card = ttk.Frame(main_container, style='Card.TFrame', relief='raised', borderwidth=1)
-        form_card.pack(fill='both', expand=True, padx=10, pady=10)
-
-        # Сетка для формы
-        form_grid = ttk.Frame(form_card, style='Card.TFrame')
-        form_grid.pack(fill='both', expand=True, padx=30, pady=30)
-
-        # ФИО
-        name_label = ttk.Label(form_grid, text="ФИО*:", style='Normal.TLabel')
-        name_label.grid(row=0, column=0, sticky='w', pady=12)
-        self.name_var = tk.StringVar()
-        self.name_entry = ttk.Entry(form_grid, textvariable=self.name_var, width=30, font=('Arial', 10))
-        self.name_entry.grid(row=0, column=1, sticky='ew', pady=12, padx=(20, 0))
-
-        # Марка авто
-        brand_label = ttk.Label(form_grid, text="Марка авто*:", style='Normal.TLabel')
-        brand_label.grid(row=1, column=0, sticky='w', pady=12)
-        self.brand_var = tk.StringVar()
-        self.brand_entry = ttk.Entry(form_grid, textvariable=self.brand_var, width=30, font=('Arial', 10))
-        self.brand_entry.grid(row=1, column=1, sticky='ew', pady=12, padx=(20, 0))
-
-        # Модель авто
-        model_label = ttk.Label(form_grid, text="Модель авто*:", style='Normal.TLabel')
-        model_label.grid(row=2, column=0, sticky='w', pady=12)
-        self.model_var = tk.StringVar()
-        self.model_entry = ttk.Entry(form_grid, textvariable=self.model_var, width=30, font=('Arial', 10))
-        self.model_entry.grid(row=2, column=1, sticky='ew', pady=12, padx=(20, 0))
-
-        # Вид обслуживания
-        service_label = ttk.Label(form_grid, text="Вид обслуживания:", style='Normal.TLabel')
-        service_label.grid(row=3, column=0, sticky='w', pady=12)
-        self.service_var = tk.StringVar()
-        self.service_combo = ttk.Combobox(form_grid, textvariable=self.service_var, width=27, font=('Arial', 10))
-        self.service_combo['values'] = (
-            "🛢️ Регламентное ТО",
-            "⚙️ Замена масла",
-            "🔍 Диагностика",
-            "🚘 Ремонт ходовой",
-            "🌀 Шиномонтаж",
-            "🛑 Замена тормозов",
-            "🔨 Кузовной ремонт",
-            "⚡ Электрика",
-            "🧼 Мойка и чистка",
-            "🔧 Разное"
-        )
-        self.service_combo.current(0)
-        self.service_combo.grid(row=3, column=1, sticky='ew', pady=12, padx=(20, 0))
-
-        # Дата
-        date_label = ttk.Label(form_grid, text="Дата*:", style='Normal.TLabel')
-        date_label.grid(row=4, column=0, sticky='w', pady=12)
-        self.date_var = tk.StringVar()
-        self.date_entry = ttk.Entry(form_grid, textvariable=self.date_var, width=30, font=('Arial', 10))
-        self.date_entry.insert(0, datetime.now().strftime("%d.%m.%Y"))
-        self.date_entry.grid(row=4, column=1, sticky='ew', pady=12, padx=(20, 0))
-
-        # Время
-        time_label = ttk.Label(form_grid, text="Время*:", style='Normal.TLabel')
-        time_label.grid(row=5, column=0, sticky='w', pady=12)
-        self.time_var = tk.StringVar()
-        self.time_entry = ttk.Entry(form_grid, textvariable=self.time_var, width=30, font=('Arial', 10))
-        self.time_entry.insert(0, datetime.now().strftime("%H:%M"))
-        self.time_entry.grid(row=5, column=1, sticky='ew', pady=12, padx=(20, 0))
-
-        # Подсказки
-        tip_frame = ttk.Frame(form_grid, style='Card.TFrame')
-        tip_frame.grid(row=6, column=0, columnspan=2, pady=20)
-
-        tip1 = ttk.Label(tip_frame, text="* - обязательные поля",
-                         style='Normal.TLabel', foreground='gray')
-        tip1.pack()
-        tip2 = ttk.Label(tip_frame, text="Формат даты: ДД.ММ.ГГГГ",
-                         style='Normal.TLabel', foreground='gray')
-        tip2.pack()
-        tip3 = ttk.Label(tip_frame, text="Формат времени: ЧЧ:ММ",
-                         style='Normal.TLabel', foreground='gray')
-        tip3.pack()
-
-        # Настройка веса колонок для выравнивания
-        form_grid.columnconfigure(1, weight=1)
-
-        # Выделенная кнопка прямо под формой
-        button_container = ttk.Frame(main_container, style='Card.TFrame')
-        button_container.pack(fill='x', padx=20, pady=(20, 10))
-
-        # Большая заметная кнопка
-        self.submit_btn = ttk.Button(button_container,
-                                     text="🚗 ЗАПИСАТЬСЯ НА ОБСЛУЖИВАНИЕ 🚗",
-                                     command=self.submit_booking,
-                                     style='Big.TButton')
-        self.submit_btn.pack(fill='x', ipady=15)
-
-        # Добавляем дополнительный акцент под кнопкой
-        accent_frame = ttk.Frame(button_container, height=5, style='Dark.TFrame')
-        accent_frame.pack(fill='x', pady=(5, 0))
-        accent_frame.configure(relief='raised', borderwidth=1)
-
-    def setup_records_tab(self):
-        main_container = ttk.Frame(self.records_frame, style='Card.TFrame')
-        main_container.pack(fill='both', expand=True, padx=20, pady=20)
+        main_frame = ttk.Frame(self.root, style='Dark.TFrame')
+        main_frame.pack(fill='both', expand=True, padx=30, pady=30)
 
         # Заголовок
-        title_label = ttk.Label(main_container, text="История ваших записей",
-                                style='Heading.TLabel')
-        title_label.pack(pady=(0, 20))
+        title_frame = ttk.Frame(main_frame, style='Dark.TFrame')
+        title_frame.pack(fill='x', pady=(0, 30))
 
-        # Фрейм для поиска и управления
-        search_buttons_frame = ttk.Frame(main_container, style='Card.TFrame')
-        search_buttons_frame.pack(fill='x', pady=10)
+        ttk.Label(title_frame,
+                  text="🚗 АВТОМАСТЕРСКАЯ 'ВИТЯЗЬ'",
+                  font=('Segoe UI', 22, 'bold'),
+                  foreground=self.colors['accent'],
+                  background=self.colors['dark_bg']).pack()
 
-        # Поиск
-        search_frame = ttk.Frame(search_buttons_frame, style='Card.TFrame')
-        search_frame.pack(side='left', fill='x', expand=True)
+        ttk.Label(title_frame,
+                  text="Премиум обслуживание автомобилей",
+                  font=('Segoe UI', 12),
+                  foreground=self.colors['text_muted'],
+                  background=self.colors['dark_bg']).pack(pady=(5, 0))
 
-        ttk.Label(search_frame, text="Поиск:", style='Normal.TLabel').pack(side='left')
-        self.search_var = tk.StringVar()
-        self.search_entry = ttk.Entry(search_frame, textvariable=self.search_var, width=20)
-        self.search_entry.pack(side='left', padx=(10, 5))
-        self.search_entry.bind('<KeyRelease>', self.on_search)
+        # Вкладки (Вход/Регистрация)
+        self.notebook = ttk.Notebook(main_frame)
+        self.notebook.pack(fill='both', expand=True)
 
-        # Кнопки управления
-        buttons_frame = ttk.Frame(search_buttons_frame, style='Card.TFrame')
-        buttons_frame.pack(side='right')
+        # Вкладка входа
+        self.setup_login_tab()
 
-        self.update_btn = ttk.Button(buttons_frame, text="🔄 Обновить",
-                                     command=self.update_records_list)
-        self.update_btn.pack(side='left', padx=(0, 10))
+        # Вкладка регистрации
+        self.setup_register_tab()
 
-        self.delete_btn = ttk.Button(buttons_frame, text="🗑️ Удалить выбранную",
-                                     command=self.delete_record, state='disabled')
-        self.delete_btn.pack(side='left')
+    def setup_login_tab(self):
+        """Вкладка входа"""
+        frame = ttk.Frame(self.notebook)
+        self.notebook.add(frame, text="Вход")
 
-        # Статистика
-        self.stats_var = tk.StringVar(value="Всего записей: 0 | Сегодня: 0")
-        stats_label = ttk.Label(main_container, textvariable=self.stats_var,
-                                style='Normal.TLabel')
-        stats_label.pack(pady=5)
+        # Поля входа
+        fields_frame = ttk.Frame(frame, style='Card.TFrame')
+        fields_frame.pack(fill='both', expand=True, padx=20, pady=20)
 
-        # Фрейм для таблицы
-        table_frame = ttk.Frame(main_container, style='Card.TFrame')
-        table_frame.pack(fill='both', expand=True)
+        ttk.Label(fields_frame, text="Вход в систему",
+                  font=('Segoe UI', 16, 'bold')).pack(pady=(0, 30))
 
-        # Создаем Treeview с полосой прокрутки
-        columns = ('id', 'date', 'time', 'fio', 'car', 'service')
-        self.records_tree = ttk.Treeview(table_frame, columns=columns, show='headings')
+        # Логин
+        ttk.Label(fields_frame, text="Логин:").pack(anchor='w', pady=(10, 0))
+        self.login_username = ttk.Entry(fields_frame, font=('Segoe UI', 11))
+        self.login_username.pack(fill='x', pady=(5, 15))
+        # УБРАНО АВТОЗАПОЛНЕНИЕ: self.login_username.insert(0, "admin")
 
-        # Настраиваем заголовки
-        self.records_tree.heading('id', text='ID')
-        self.records_tree.heading('date', text='📅 Дата')
-        self.records_tree.heading('time', text='🕒 Время')
-        self.records_tree.heading('fio', text='👤 ФИО')
-        self.records_tree.heading('car', text='🚙 Автомобиль')
-        self.records_tree.heading('service', text='🛠️ Обслуживание')
+        # Пароль
+        ttk.Label(fields_frame, text="Пароль:").pack(anchor='w')
+        self.login_password = ttk.Entry(fields_frame, font=('Segoe UI', 11), show="*")
+        self.login_password.pack(fill='x', pady=(5, 15))
+        # УБРАНО АВТОЗАПОЛНЕНИЕ: self.login_password.insert(0, "admin123")
 
-        # Настраиваем ширину колонок
-        self.records_tree.column('id', width=40, anchor='center')
-        self.records_tree.column('date', width=90, anchor='center')
-        self.records_tree.column('time', width=70, anchor='center')
-        self.records_tree.column('fio', width=150)
-        self.records_tree.column('car', width=130)
-        self.records_tree.column('service', width=180)
+        # Кнопка входа
+        ttk.Button(fields_frame, text="Войти",
+                   command=self.login,
+                   style='Accent.TButton').pack(fill='x', pady=20)
 
-        # Скрываем колонку ID
-        self.records_tree.column('id', width=0, stretch=False)
+    def setup_register_tab(self):
+        """Вкладка регистрации"""
+        frame = ttk.Frame(self.notebook)
+        self.notebook.add(frame, text="Регистрация")
 
-        # Полоса прокрутки
-        scrollbar = ttk.Scrollbar(table_frame, orient=tk.VERTICAL,
-                                  command=self.records_tree.yview)
-        self.records_tree.configure(yscroll=scrollbar.set)
+        # Поля регистрации
+        fields_frame = ttk.Frame(frame, style='Card.TFrame')
+        fields_frame.pack(fill='both', expand=True, padx=20, pady=20)
 
-        self.records_tree.pack(side='left', fill='both', expand=True)
-        scrollbar.pack(side='right', fill='y')
+        ttk.Label(fields_frame, text="Регистрация мастера",
+                  font=('Segoe UI', 16, 'bold')).pack(pady=(0, 20))
 
-        # Привязываем событие выбора
-        self.records_tree.bind('<<TreeviewSelect>>', self.on_record_select)
+        # Поля для регистрации
+        fields = [
+            ("Логин:", "reg_username"),
+            ("Пароль:", "reg_password", True),
+            ("ФИО:", "reg_fullname"),
+            ("Телефон:", "reg_phone"),
+            ("Email:", "reg_email")
+        ]
 
-        self.update_records_list()
+        self.reg_entries = {}
 
-    def submit_booking(self):
-        self.status_var.set("Проверка данных...")
+        for label, field, *options in fields:
+            ttk.Label(fields_frame, text=label).pack(anchor='w', pady=(10, 0))
 
-        # Проверяем заполнение полей
-        if not all([
-            self.name_var.get(),
-            self.brand_var.get(),
-            self.model_var.get(),
-            self.date_var.get(),
-            self.time_var.get()
-        ]):
-            messagebox.showwarning("Внимание", "Заполните все обязательные поля!")
-            self.status_var.set("Ошибка: заполните все поля")
+            if options and options[0]:  # Пароль
+                entry = ttk.Entry(fields_frame, font=('Segoe UI', 11), show="*")
+            else:
+                entry = ttk.Entry(fields_frame, font=('Segoe UI', 11))
+
+            entry.pack(fill='x', pady=(5, 15))
+            self.reg_entries[field] = entry
+
+        # Кнопка регистрации
+        ttk.Button(fields_frame, text="Зарегистрироваться",
+                   command=self.register,
+                   style='Accent.TButton').pack(fill='x', pady=20)
+
+    def login(self):
+        """Обработка входа"""
+        username = self.login_username.get().strip()
+        password = self.login_password.get().strip()
+
+        if not username or not password:
+            messagebox.showerror("Ошибка", "Введите логин и пароль")
             return
 
-        # Проверяем формат даты и времени
-        try:
-            datetime.strptime(self.date_var.get(), "%d.%m.%Y")
-            datetime.strptime(self.time_var.get(), "%H:%M")
-        except ValueError:
-            messagebox.showwarning("Внимание", "Проверьте формат даты (ДД.ММ.ГГГГ) и времени (ЧЧ:ММ)!")
-            self.status_var.set("Ошибка: неверный формат даты/времени")
-            return
+        user = self.db.authenticate_user(username, password)
 
-        # Убираем эмодзи из типа услуги для хранения
-        service_text = self.service_var.get()
-        for emoji in ["🛢️", "⚙️", "🔍", "🚘", "🌀", "🛑", "🔨", "⚡", "🧼", "🔧"]:
-            service_text = service_text.replace(emoji, "").strip()
-
-        # Сохраняем в базу данных
-        try:
-            record_id = self.db.add_record(
-                self.name_var.get(),
-                self.brand_var.get(),
-                self.model_var.get(),
-                service_text,
-                self.date_var.get(),
-                self.time_var.get()
-            )
-
-            self.status_var.set("Запись успешно добавлена!")
-            messagebox.showinfo("Успех", f"🎉 Вы успешно записаны на обслуживание! ID записи: {record_id}")
-            self.clear_form()
-            self.update_records_list()
-
-        except Exception as e:
-            messagebox.showerror("Ошибка", f"Не удалось сохранить запись: {str(e)}")
-            self.status_var.set("Ошибка при сохранении")
-
-    def clear_form(self):
-        self.name_var.set("")
-        self.brand_var.set("")
-        self.model_var.set("")
-        self.service_combo.current(0)
-        self.date_var.set(datetime.now().strftime("%d.%m.%Y"))
-        self.time_var.set(datetime.now().strftime("%H:%M"))
-        self.status_var.set("Форма очищена, готов к новой записи")
-
-    def update_records_list(self, records=None):
-        # Очищаем Treeview
-        for item in self.records_tree.get_children():
-            self.records_tree.delete(item)
-
-        # Получаем записи из базы данных
-        if records is None:
-            records = self.db.get_all_records()
-
-        # Добавляем записи в Treeview
-        for record in records:
-            car_info = f"{record['car_brand']} {record['car_model']}"
-
-            # Добавляем иконки в зависимости от типа услуги
-            service_icon = "🛠️"
-            service_text = record['service'].lower()
-
-            if "то" in service_text:
-                service_icon = "🛢️"
-            elif "масл" in service_text:
-                service_icon = "⚙️"
-            elif "диагност" in service_text:
-                service_icon = "🔍"
-            elif "ходов" in service_text:
-                service_icon = "🚘"
-            elif "шин" in service_text:
-                service_icon = "🌀"
-            elif "тормоз" in service_text:
-                service_icon = "🛑"
-            elif "кузов" in service_text:
-                service_icon = "🔨"
-            elif "электр" in service_text:
-                service_icon = "⚡"
-            elif "мойк" in service_text or "чистк" in service_text:
-                service_icon = "🧼"
-
-            display_service = f"{service_icon} {record['service']}"
-
-            self.records_tree.insert('', 'end',
-                                     values=(
-                                         record['id'],
-                                         record['date'],
-                                         record['time'],
-                                         record['fio'],
-                                         car_info,
-                                         display_service
-                                     ))
-
-        # Обновляем статистику
-        total_records = len(records)
-        today_records = self.db.get_today_records_count()
-
-        self.stats_var.set(f"Всего записей: {total_records} | Сегодня: {today_records}")
-        self.status_var.set(f"Список обновлен. Записей: {total_records}")
-
-    def on_record_select(self, event):
-        selection = self.records_tree.selection()
-        if selection:
-            self.delete_btn.config(state='normal')
+        if user:
+            self.root.destroy()  # Закрываем окно авторизации
+            self.open_main_app(user)
         else:
-            self.delete_btn.config(state='disabled')
+            messagebox.showerror("Ошибка", "Неверный логин или пароль")
 
-    def delete_record(self):
-        selection = self.records_tree.selection()
-        if not selection:
+    def register(self):
+        """Обработка регистрации"""
+        # Собираем данные
+        data = {
+            'username': self.reg_entries['reg_username'].get().strip(),
+            'password': self.reg_entries['reg_password'].get().strip(),
+            'full_name': self.reg_entries['reg_fullname'].get().strip(),
+            'phone': self.reg_entries['reg_phone'].get().strip(),
+            'email': self.reg_entries['reg_email'].get().strip()
+        }
+
+        # Проверяем заполнение
+        if not all(data.values()):
+            messagebox.showerror("Ошибка", "Все поля обязательны для заполнения")
             return
 
-        if messagebox.askyesno("Подтверждение", "Удалить выбранную запись?"):
-            # Получаем ID выбранной записи
-            selected_item = selection[0]
-            record_id = self.records_tree.item(selected_item, 'values')[0]
-
-            # Удаляем запись из базы данных
-            try:
-                if self.db.delete_record(record_id):
-                    self.update_records_list()
-                    self.delete_btn.config(state='disabled')
-                    self.status_var.set("Запись удалена")
-                else:
-                    messagebox.showerror("Ошибка", "Не удалось удалить запись")
-            except Exception as e:
-                messagebox.showerror("Ошибка", f"Ошибка при удалении: {str(e)}")
-
-    def on_search(self, event):
-        """Обработка поиска записей"""
-        search_term = self.search_var.get().strip()
-
-        if search_term:
-            # Выполняем поиск в базе данных
-            records = self.db.search_records(search_term)
-            self.update_records_list(records)
-            self.status_var.set(f"Найдено записей: {len(records)}")
+        # Регистрируем пользователя (только как мастера)
+        if self.db.register_user(data['username'], data['password'], 'master',
+                                 data['full_name'], data['phone'], data['email']):
+            messagebox.showinfo("Успех", "Регистрация успешна! Теперь вы можете войти в систему.")
+            self.notebook.select(0)  # Переключаемся на вкладку входа
+            self.clear_registration_form()
         else:
-            # Показываем все записи
-            self.update_records_list()
+            messagebox.showerror("Ошибка", "Пользователь с таким логином уже существует")
+
+    def clear_registration_form(self):
+        """Очистка формы регистрации"""
+        for entry in self.reg_entries.values():
+            entry.delete(0, tk.END)
+
+    def open_main_app(self, user):
+        """Открытие главного приложения"""
+        root = tk.Tk()
+        app = CarServiceApp(root, self.db, user)
+        app.run()
+
+
+class CarServiceApp:
+    def __init__(self, root, db, current_user):
+        self.root = root
+        self.db = db
+        self.current_user = current_user
+
+        # Настройка окна в зависимости от роли
+        if current_user['role'] == 'admin':
+            self.root.title(f"🚗 Автомастерская 'ВИТЯЗЬ' - Администратор: {current_user['full_name']}")
+            self.root.geometry("1200x700")
+            self.admin_panel = AdminPanel(root, db, current_user)
+        else:
+            self.root.title(f"🚗 Автомастерская 'ВИТЯЗЬ' - Мастер: {current_user['full_name']}")
+            self.root.geometry("1000x600")
+            self.master_panel = MasterPanel(root, db, current_user)
+
+        self.root.configure(bg='#1a1a2e')
+
+        # Меню
+        self.setup_menu()
+
+        # Центрирование окна
+        self.center_window()
+
+    def center_window(self):
+        """Центрирование окна на экране"""
+        self.root.update_idletasks()
+        width = self.root.winfo_width()
+        height = self.root.winfo_height()
+        x = (self.root.winfo_screenwidth() // 2) - (width // 2)
+        y = (self.root.winfo_screenheight() // 2) - (height // 2)
+        self.root.geometry(f'{width}x{height}+{x}+{y}')
+
+    def setup_menu(self):
+        """Настройка меню"""
+        menubar = tk.Menu(self.root)
+        self.root.config(menu=menubar)
+
+        # Меню файл
+        file_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="Файл", menu=file_menu)
+
+        # УБРАН ЭКСПОРТ: file_menu.add_command(label="Экспорт в CSV", command=self.export_data)
+        # УБРАН РАЗДЕЛИТЕЛЬ: file_menu.add_separator()
+
+        file_menu.add_command(label="Выход", command=self.root.quit)
+
+        # Меню справка
+        help_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="Справка", menu=help_menu)
+        help_menu.add_command(label="О программе", command=self.show_about)
+
+    def show_about(self):
+        """Показать информацию о программе"""
+        about_text = f"""
+        Автомастерская 'ВИТЯЗЬ' - Система управления
+
+        Версия: 2.0
+        Пользователь: {self.current_user['full_name']}
+        Роль: {'Администратор' if self.current_user['role'] == 'admin' else 'Мастер'}
+
+        Разработчик: Команда ВИТЯЗЬ
+        Контакты: info@vityaz-auto.ru
+
+        © 2024 Все права защищены
+        """
+
+        messagebox.showinfo("О программе", about_text)
+
+    def run(self):
+        """Запуск приложения"""
+        self.root.mainloop()
 
 
 if __name__ == "__main__":
+    # Проверяем наличие tkcalendar
+    try:
+        from tkcalendar import DateEntry
+    except ImportError:
+        print("Установите tkcalendar: pip install tkcalendar")
+        exit(1)
+
+    # Настраиваем стили
+    import tkinter.ttk as ttk
+
     root = tk.Tk()
-    app = ThemedCarServiceApp(root)
+
+    # Создаем стили
+    style = ttk.Style()
+    style.theme_use('clam')
+
+    # Настраиваем стиль для темной темы
+    colors = {
+        'primary': '#0f4c75',
+        'secondary': '#3282b8',
+        'accent': '#bbe1fa',
+        'dark_bg': '#1a1a2e',
+        'card_bg': '#16213e',
+        'light_bg': '#0f3460',
+        'success': '#4CAF50',
+        'warning': '#FF9800',
+        'error': '#F44336',
+        'text_light': '#FFFFFF',
+        'text_muted': '#BBBBBB'
+    }
+
+    style.configure('Dark.TFrame', background=colors['dark_bg'])
+    style.configure('Card.TFrame', background=colors['card_bg'], relief='raised', borderwidth=1)
+    style.configure('Accent.TButton', background=colors['secondary'],
+                    foreground=colors['text_light'], font=('Segoe UI', 10, 'bold'))
+    style.map('Accent.TButton', background=[('active', colors['primary'])])
+
+    # Запускаем окно авторизации
+    auth_app = AuthWindow(root)
     root.mainloop()
